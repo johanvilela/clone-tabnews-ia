@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import ConfettiBurst from "./confetti-burst";
 
 const TABNEWS_URL = "https://www.tabnews.com.br";
@@ -6,15 +7,29 @@ const TABNEWS_CONTENTS_API =
 
 // Garante que o total seja consultado na API pública a cada acesso.
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
+
+// Uma API de terceiros lenta não pode segurar a resposta indefinidamente.
+const FETCH_TIMEOUT_MS = 4000;
+
+// Criado uma única vez por processo: formatar não é custoso, construir o
+// formatter sim (e ele é caro o bastante para aparecer em cada render).
+const totalFormatter = new Intl.NumberFormat("pt-BR");
 
 async function getTotalContents(): Promise<number | null> {
   try {
-    const response = await fetch(TABNEWS_CONTENTS_API, { cache: "no-store" });
+    const response = await fetch(TABNEWS_CONTENTS_API, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
 
     if (!response.ok) return null;
 
-    const total = Number(response.headers.get("x-pagination-total-rows"));
+    const rawTotal = response.headers.get("x-pagination-total-rows");
+
+    // `Number(null)` viraria 0 e exibiríamos um total falso.
+    if (rawTotal === null) return null;
+
+    const total = Number(rawTotal);
 
     return Number.isFinite(total) ? total : null;
   } catch {
@@ -22,11 +37,23 @@ async function getTotalContents(): Promise<number | null> {
   }
 }
 
-export default async function Home() {
+async function TotalContentsValue() {
   const total = await getTotalContents();
-  const formattedTotal =
-    total === null ? null : new Intl.NumberFormat("pt-BR").format(total);
 
+  if (total === null) {
+    return (
+      <span className="counter-value unavailable">
+        Não foi possível consultar agora
+      </span>
+    );
+  }
+
+  return (
+    <strong className="counter-value">{totalFormatter.format(total)}</strong>
+  );
+}
+
+export default function Home() {
   return (
     <main className="construction">
       <ConfettiBurst />
@@ -47,13 +74,22 @@ export default async function Home() {
             Conteúdos publicados no TabNews
           </span>
 
-          {formattedTotal === null ? (
-            <span className="counter-value unavailable">
-              Não foi possível consultar agora
-            </span>
-          ) : (
-            <strong className="counter-value">{formattedTotal}</strong>
-          )}
+          {/*
+            O conteúdo da página é estático: ele sai na hora e o número chega
+            por streaming, em vez de segurar o HTML inteiro esperando a API.
+          */}
+          <Suspense
+            fallback={
+              <span
+                className="counter-value counter-loading"
+                aria-hidden="true"
+              >
+                —
+              </span>
+            }
+          >
+            <TotalContentsValue />
+          </Suspense>
 
           <span className="counter-note">Total atualizado a cada visita</span>
         </div>

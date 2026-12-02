@@ -161,6 +161,11 @@ h1 {
   line-height: 1.5;
 }
 
+.counter-loading {
+  color: rgba(47, 111, 79, 0.35);
+  animation: counter-pulse 1.4s ease-in-out infinite;
+}
+
 .counter-note {
   color: var(--muted);
   font-size: 0.8rem;
@@ -220,6 +225,12 @@ h1 {
   pointer-events: none;
 }
 
+@keyframes counter-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 @keyframes card-rise {
   from {
     opacity: 0;
@@ -233,6 +244,10 @@ h1 {
 
 @media (prefers-reduced-motion: reduce) {
   .card {
+    animation: none;
+  }
+
+  .counter-loading {
     animation: none;
   }
 
